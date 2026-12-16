@@ -23,7 +23,8 @@ The demo uses two CNCF Graduated projects, one for each layer of defence:
 
 ## Prerequisites
 
-You need macOS, Linux or WSL2, with Docker Desktop running and about 4 GB of RAM to spare.
+You need macOS, Linux or WSL2, with Docker Desktop running. In Docker Desktop → Settings → Resources, give it at least **4 GB of memory**.
+You don't need a cloud account: `make setup` creates a local Kubernetes cluster with **kind** (Kubernetes in Docker).
 
 ```bash
 brew install kind kubectl helm kyverno     # kyverno CLI is optional (CI demo)
@@ -51,6 +52,40 @@ make falco-logs          # or:  make ui   → http://localhost:2802  (admin / ad
 
 To run it again from a clean state, run `make reset`. To delete everything, run `make clean`.
 
+### Check that setup worked
+
+```bash
+kubectl get nodes                                  # shift-left-control-plane   Ready
+kubectl get validatingpolicies,mutatingpolicies    # 4 policies, READY = true
+kubectl get pods -n falco                          # all Running, falco-xxxxx shows 2/2
+```
+
+### Falcosidekick UI (live alert dashboard)
+
+```bash
+make ui     # keep this terminal open: closing it stops the UI
+```
+
+Open **http://localhost:2802** and log in with **admin / admin**.
+If that login fails, print the real credentials (`user:password`):
+
+```bash
+kubectl get secret -n falco falco-falcosidekick-ui -o jsonpath='{.data.FALCOSIDEKICK_UI_USER}' | base64 -d; echo
+```
+
+**Dashboard** shows alerts by priority, rule and tag. **Events** shows each alert with its Pod, namespace and command.
+
+### Talk-day checklist
+
+1. Run `make setup` at home the day before, with good internet. It downloads all the images.
+2. Before the talk: run `make reset` and check the three commands above.
+3. To start the UI counters from zero, restart the UI and its store, then run `make ui` again:
+   ```bash
+   kubectl rollout restart deploy/falco-falcosidekick-ui -n falco
+   kubectl delete pod -n falco falco-falcosidekick-ui-redis-0
+   ```
+4. Terminal 1: `make demo-live`. Terminal 2: `make ui` with the browser on http://localhost:2802 and refresh set to 10s.
+
 ---
 
 ## Demo 1: Shift Left with Kyverno (`make demo-kyverno`)
@@ -58,14 +93,25 @@ To run it again from a clean state, run `make reset`. To delete everything, run 
 | Step | What you run | What the audience sees |
 |---|---|---|
 | 1 | `kubectl get validatingpolicies,mutatingpolicies` | The policies are plain YAML with short CEL expressions, the same language Kubernetes uses. |
-| 2 | `kubectl apply -f manifests/bad/` | The apply is **rejected** with 3 clear messages: `:latest`, root, and no limits. |
+| 2 | `kubectl apply -f manifests/bad/` | The apply is **rejected** at admission with a clear message. The cluster reports the first policy that fails, so step 6 shows all 3 problems together. |
 | 3 | `kubectl apply -f manifests/good/` | The apply is **allowed**. The good manifest uses a pinned tag, runs as UID 101 and sets limits. |
 | 4 | Look at the running Pod | `allowPrivilegeEscalation: false` appears, even though we never wrote it. That is the **mutate** policy. |
 | 5 | `kubectl get policyreport -n demo` | Every check shows up in a report that you can audit. |
-| 6 | `kyverno apply policies/ --resource manifests/bad/` | The **same policies** fail in CI with exit code 1, so the pipeline stops. |
+| 6 | `kyverno apply policies/ --resource manifests/bad/` | The **same policies** fail in CI with all 3 messages (`:latest`, root, no limits) and exit code 1, so the pipeline stops. |
 
 The policies apply to the `demo` namespace only, so they never block Falco, Kyverno or `kube-system`.
 In a real cluster, start a policy with `validationActions: [Audit]`, read the reports, then switch it to `[Deny]`.
+
+### In CI (GitHub Actions)
+
+`.github/workflows/policy-check.yml` runs on every push and pull request:
+
+1. It installs the Kyverno CLI.
+2. It checks that `manifests/good/` **passes** every policy.
+3. It checks that `manifests/bad/` is **blocked**. If the bad manifest ever passes, a policy is broken, so the job fails.
+
+Open the repo's **Actions** tab and the "Check the bad example is blocked" step to show Kyverno's table with the 3 failures.
+To run the same check on your laptop, run `make ci-check`.
 
 > **Kyverno 1.20+:** the policies use the new CEL-based types (`policies.kyverno.io/v1` `ValidatingPolicy` and `MutatingPolicy`). Kyverno 1.20 no longer accepts the legacy `kyverno.io/v1` `ClusterPolicy` for create or update. See the [migration guide](https://kyverno.io/docs/guides/migration-to-cel/).
 
@@ -78,6 +124,10 @@ The target is `playground/legacy-app`, a root Pod in a namespace without guardra
 | 2 | `kubectl exec ... sh -c "id && hostname"` | `Shell spawned in container`, a custom rule in `falco/values.yaml` |
 | 3 | `kubectl exec ... cat /etc/shadow` | `Read sensitive file untrusted`, from Falco's default rules |
 | 4 | `kubectl exec ... apk add curl` | `Package manager run in container`, a custom rule |
+
+Falco's default rules can raise more alerts during these steps (some at **Critical**, for example when a container runs a binary it did not start with). They are real detections: check **Events → Priorities: Critical** in the UI before the talk so you can explain them.
+
+**Rule tuning:** the custom package-manager rule ignores `apk manifest`, a read-only command that the nginx image runs at startup. Without this exception, the *good* Pod raises a false alert. Start with the defaults, then tune out the noise.
 
 Each alert includes the user, the command, the Pod, the namespace and the image. Falcosidekick shows them in its UI and can send them to Slack, Loki or Grafana. To try that, uncomment the Slack block in `falco/values.yaml`.
 
@@ -129,6 +179,8 @@ Start small: add one guardrail per sprint, measure it, then tighten.
 
 - **No Falco alerts in Grafana.** Check Falcosidekick's logs: `kubectl logs -n falco deploy/falco-falcosidekick | grep -i loki`. If you see `no such host` for `host.docker.internal`, use your Mac's IP instead (`ipconfig getifaddr en0`) in `scripts/04-grafana.sh`, then run `make grafana` again.
 
+- **`localhost:2802` refused to connect.** The UI only works while `make ui` is running. Run it in a terminal and keep that terminal open.
+- **Warning: `kyverno.io/v1 ClusterPolicy is deprecated`** appears with some `kubectl` commands. You can ignore it: this repo doesn't use `ClusterPolicy`.
 - **The Falco Pod is in CrashLoopBackOff on kind.** The modern eBPF probe needs a kernel of version 5.8 or later with BTF. Update Docker Desktop, or try `--set driver.kind=ebpf`.
 - **No Falco alerts appear.** Wait 5 to 10 seconds, then run `make falco-logs`. Falco loads its rules after it starts.
 - **`policyreport` is empty.** Reports come from a background scan. Wait about a minute.
