@@ -15,11 +15,16 @@ falcosidekick:
   enabled: true
   webui:
     enabled: true
-  # Uncomment to send alerts to Slack:
-  # config:
-  #   slack:
-  #     webhookurl: "https://hooks.slack.com/services/XXX/YYY/ZZZ"
-  #     minimumpriority: "warning"
+  config:
+    # Send every alert to Loki, so Grafana shows security events next to app logs and metrics.
+    # host.docker.internal = your Mac, where the grafana-workshop stack exposes Loki on :3100.
+    loki:
+      hostport: "http://host.docker.internal:3100"
+      minimumpriority: "debug"
+    # Uncomment to also send alerts to Slack:
+    # slack:
+    #   webhookurl: "https://hooks.slack.com/services/XXX/YYY/ZZZ"
+    #   minimumpriority: "warning"
 
 # Our own rules, loaded on top of Falco's default ruleset.
 customRules:

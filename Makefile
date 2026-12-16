@@ -4,7 +4,7 @@ SHELL   := /bin/bash
 CLUSTER ?= shift-left
 export CLUSTER
 
-.PHONY: help check cluster kyverno falco setup demo-kyverno demo-falco demo demo-live falco-logs ui ci-check reset clean
+.PHONY: help check cluster kyverno falco setup demo-kyverno demo-falco demo demo-live falco-logs ui grafana ci-check reset clean
 
 help:  ## show targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -33,6 +33,9 @@ falco-logs:  ## follow live Falco alerts (run in a second terminal)
 	kubectl logs -n falco -l app.kubernetes.io/name=falco -c falco -f --max-log-requests 10
 ui:  ## open Falcosidekick UI on http://localhost:2802 (login admin / admin)
 	kubectl port-forward -n falco svc/falco-falcosidekick-ui 2802:2802
+
+grafana:  ## send Falco alerts to Loki + import the Grafana dashboard (needs ~/grafana-workshop running)
+	@./scripts/04-grafana.sh
 
 ci-check:  ## run the CI policy check locally with the kyverno CLI
 	kyverno apply policies/ --resource manifests/good/ --table
