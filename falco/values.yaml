@@ -15,13 +15,10 @@ falcosidekick:
   enabled: true
   webui:
     enabled: true
-  config:
-    # Send every alert to Loki, so Grafana shows security events next to app logs and metrics.
-    # host.docker.internal = your Mac, where the grafana-workshop stack exposes Loki on :3100.
-    loki:
-      hostport: "http://host.docker.internal:3100"
-      minimumpriority: "debug"
-    # Uncomment to also send alerts to Slack:
+  # Optional outputs (off by default, to keep the demo simple):
+  #  - Loki/Grafana: run  make grafana  (it turns the Loki output on for you)
+  #  - Slack: uncomment below
+  # config:
     # slack:
     #   webhookurl: "https://hooks.slack.com/services/XXX/YYY/ZZZ"
     #   minimumpriority: "warning"

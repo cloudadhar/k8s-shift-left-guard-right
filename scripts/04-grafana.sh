@@ -15,7 +15,9 @@ ok "Loki is ready"
 curl -sf "$GRAFANA/api/health" >/dev/null && ok "Grafana is up" || { fail "Grafana is not reachable on $GRAFANA"; exit 1; }
 
 title "Pointing Falcosidekick at Loki"
-run helm upgrade --install falco falcosecurity/falco -n falco -f "$ROOT/falco/values.yaml" --wait --timeout 10m
+run helm upgrade --install falco falcosecurity/falco -n falco -f "$ROOT/falco/values.yaml" \
+  --set falcosidekick.config.loki.hostport=http://host.docker.internal:3100 \
+  --set falcosidekick.config.loki.minimumpriority=debug --wait --timeout 10m
 
 title "Importing the 'Falco Security Alerts' dashboard"
 payload=$(printf '{"dashboard":%s,"overwrite":true}' "$(cat "$ROOT/grafana/falco-alerts-dashboard.json")")

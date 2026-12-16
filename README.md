@@ -81,7 +81,7 @@ The target is `playground/legacy-app`, a root Pod in a namespace without guardra
 
 Each alert includes the user, the command, the Pod, the namespace and the image. Falcosidekick shows them in its UI and can send them to Slack, Loki or Grafana. To try that, uncomment the Slack block in `falco/values.yaml`.
 
-## Optional: Falco alerts in Grafana (Loki)
+## Optional (skip it for a simple demo): Falco alerts in Grafana (Loki)
 
 This shows security events next to your app logs and metrics, in the same Grafana. It reuses the
 [grafana-workshop](https://github.com/cloudadhar/grafana-workshop) Docker Compose stack (Loki on `:3100`, Grafana on `:3000`).
@@ -107,7 +107,7 @@ policies/                    Kyverno ValidatingPolicy + MutatingPolicy (CEL)
 manifests/bad/               the "day one" deployment (blocked)
 manifests/good/              same app with guardrails (allowed)
 manifests/playground/        root Pod used as the Falco demo target
-falco/values.yaml            Falco Helm values: modern eBPF, Falcosidekick UI + Loki output, custom rules
+falco/values.yaml            Falco Helm values: modern eBPF, Falcosidekick UI, custom rules
 grafana/                     Grafana dashboard for Falco alerts (Loki)
 scripts/                     setup + demo scripts (DEMO_PAUSE=1 for step-by-step)
 .github/workflows/           Kyverno CLI policy check on every push / PR
@@ -127,7 +127,7 @@ Start small: add one guardrail per sprint, measure it, then tighten.
 
 ## Troubleshooting
 
-- **No Falco alerts in Grafana.** Check Falcosidekick's logs: `kubectl logs -n falco deploy/falco-falcosidekick | grep -i loki`. If you see `no such host` for `host.docker.internal`, use your Mac's IP instead (`ipconfig getifaddr en0`) in `falco/values.yaml`, then run `make grafana` again.
+- **No Falco alerts in Grafana.** Check Falcosidekick's logs: `kubectl logs -n falco deploy/falco-falcosidekick | grep -i loki`. If you see `no such host` for `host.docker.internal`, use your Mac's IP instead (`ipconfig getifaddr en0`) in `scripts/04-grafana.sh`, then run `make grafana` again.
 
 - **The Falco Pod is in CrashLoopBackOff on kind.** The modern eBPF probe needs a kernel of version 5.8 or later with BTF. Update Docker Desktop, or try `--set driver.kind=ebpf`.
 - **No Falco alerts appear.** Wait 5 to 10 seconds, then run `make falco-logs`. Falco loads its rules after it starts.
