@@ -2,8 +2,8 @@
 # SHIFT LEFT: Kyverno blocks risky YAML and fixes safe defaults.
 source "$(dirname "$0")/lib.sh"
 
-title "1. The policies (plain YAML, no new language)"
-run kubectl get clusterpolicy
+title "1. The policies (plain YAML + CEL expressions)"
+run kubectl get validatingpolicies,mutatingpolicies
 
 title "2. Deploy the 'day one' deployment: nginx:latest, root, no limits"
 say "Kyverno should reject this at admission time with a clear message."

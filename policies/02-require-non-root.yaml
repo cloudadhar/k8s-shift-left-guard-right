@@ -1,26 +1,26 @@
 # Shift Left #2: containers must not run as root.
 # One container escape as root = the attacker owns the node.
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: require-run-as-non-root
   annotations:
     policies.kyverno.io/title: Require runAsNonRoot
-    policies.kyverno.io/description: Every container must set securityContext.runAsNonRoot to true.
 spec:
-  background: true
-  rules:
-    - name: run-as-non-root
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-              namespaces: [demo]
-      validate:
-        failureAction: Enforce
-        message: "Containers must run as non-root. Set securityContext.runAsNonRoot: true."
-        pattern:
-          spec:
-            containers:
-              - securityContext:
-                  runAsNonRoot: true
+  validationActions: [Deny]
+  autogen:
+    podControllers:
+      controllers: [deployments]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ['']
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchConditions:
+    - name: only-demo-namespace
+      expression: "request.namespace == 'demo'"
+  validations:
+    - expression: >-
+        object.spec.containers.all(c, c.?securityContext.?runAsNonRoot.orValue(false) == true)
+      message: "Containers must run as non-root. Set securityContext.runAsNonRoot: true."

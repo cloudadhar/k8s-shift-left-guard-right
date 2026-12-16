@@ -8,5 +8,5 @@ run helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace
 title "Applying policies (Enforce mode, namespace 'demo' only)"
 run kubectl apply -f "$ROOT/policies/"
 say "Waiting for policies to become Ready..."
-run kubectl wait --for=condition=Ready clusterpolicy --all --timeout=120s
-run kubectl get clusterpolicy
+kubectl wait --for=condition=Ready validatingpolicies,mutatingpolicies --all --timeout=120s >/dev/null 2>&1 || sleep 10
+run kubectl get validatingpolicies,mutatingpolicies

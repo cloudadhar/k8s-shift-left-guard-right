@@ -14,7 +14,7 @@ The demo uses two CNCF Graduated projects, one for each layer of defence:
 
 | Layer | Tool | What it does in this repo |
 |---|---|---|
-| Shift Left | **Kyverno** | It runs 3 validate policies: no `:latest`, no root user, and CPU/memory limits required. It also runs 1 mutate policy that adds `allowPrivilegeEscalation: false`. |
+| Shift Left | **Kyverno** (1.20+, CEL policies) | It runs 3 `ValidatingPolicy` checks: no `:latest`, no root user, and CPU/memory limits required. It also runs 1 `MutatingPolicy` that adds `allowPrivilegeEscalation: false`. |
 | Shift Left in CI | **Kyverno CLI** | A GitHub Action runs the same policies on every push. A bad manifest fails the build. |
 | Guard Right | **Falco** | Falco's default rules plus 2 custom rules catch a shell in a container, a read of `/etc/shadow`, and a package manager running in a live container. |
 | Alerting | **Falcosidekick** | This shows a live web UI. It can also forward alerts to Slack, Loki or Grafana. |
@@ -57,7 +57,7 @@ To run it again from a clean state, run `make reset`. To delete everything, run 
 
 | Step | What you run | What the audience sees |
 |---|---|---|
-| 1 | `kubectl get clusterpolicy` | The policies are plain YAML. There is no new language to learn. |
+| 1 | `kubectl get validatingpolicies,mutatingpolicies` | The policies are plain YAML with short CEL expressions, the same language Kubernetes uses. |
 | 2 | `kubectl apply -f manifests/bad/` | The apply is **rejected** with 3 clear messages: `:latest`, root, and no limits. |
 | 3 | `kubectl apply -f manifests/good/` | The apply is **allowed**. The good manifest uses a pinned tag, runs as UID 101 and sets limits. |
 | 4 | Look at the running Pod | `allowPrivilegeEscalation: false` appears, even though we never wrote it. That is the **mutate** policy. |
@@ -65,7 +65,9 @@ To run it again from a clean state, run `make reset`. To delete everything, run 
 | 6 | `kyverno apply policies/ --resource manifests/bad/` | The **same policies** fail in CI with exit code 1, so the pipeline stops. |
 
 The policies apply to the `demo` namespace only, so they never block Falco, Kyverno or `kube-system`.
-In a real cluster, start a policy with `failureAction: Audit`, read the reports, then switch it to `Enforce`.
+In a real cluster, start a policy with `validationActions: [Audit]`, read the reports, then switch it to `[Deny]`.
+
+> **Kyverno 1.20+:** the policies use the new CEL-based types (`policies.kyverno.io/v1` `ValidatingPolicy` and `MutatingPolicy`). Kyverno 1.20 no longer accepts the legacy `kyverno.io/v1` `ClusterPolicy` for create or update. See the [migration guide](https://kyverno.io/docs/guides/migration-to-cel/).
 
 ## Demo 2: Guard Right with Falco (`make demo-falco`)
 
@@ -84,7 +86,7 @@ Each alert includes the user, the command, the Pod, the namespace and the image.
 ## Repo layout
 
 ```
-policies/                    Kyverno ClusterPolicies (validate + mutate)
+policies/                    Kyverno ValidatingPolicy + MutatingPolicy (CEL)
 manifests/bad/               the "day one" deployment (blocked)
 manifests/good/              same app with guardrails (allowed)
 manifests/playground/        root Pod used as the Falco demo target
@@ -110,7 +112,8 @@ Start small: add one guardrail per sprint, measure it, then tighten.
 - **The Falco Pod is in CrashLoopBackOff on kind.** The modern eBPF probe needs a kernel of version 5.8 or later with BTF. Update Docker Desktop, or try `--set driver.kind=ebpf`.
 - **No Falco alerts appear.** Wait 5 to 10 seconds, then run `make falco-logs`. Falco loads its rules after it starts.
 - **`policyreport` is empty.** Reports come from a background scan. Wait about a minute.
-- **The bad deployment was allowed.** Check that the policies are `Ready` (`kubectl get clusterpolicy`) and that you deployed it to the `demo` namespace.
+- **The bad deployment was allowed.** Check that the policies exist (`kubectl get validatingpolicies,mutatingpolicies`) and that you deployed it to the `demo` namespace.
+- **`ClusterPolicy ... Kyverno v1.20 removed execution of legacy kyverno.io policy types`.** You are applying an old policy file. Pull the latest version of this repo, which uses `ValidatingPolicy` and `MutatingPolicy`.
 
 ## Links
 

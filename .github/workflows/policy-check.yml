@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  KYVERNO_CLI_VERSION: v1.13.4
+  KYVERNO_CLI_VERSION: v1.20.0   # 1.20+ = CEL policy types (ValidatingPolicy / MutatingPolicy)
 
 jobs:
   policy-check:
