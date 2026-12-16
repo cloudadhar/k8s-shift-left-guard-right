@@ -14,7 +14,7 @@ The demo uses two CNCF Graduated projects, one for each layer of defence:
 
 | Layer | Tool | What it does in this repo |
 |---|---|---|
-| Shift Left | **Kyverno** (1.20+, CEL policies) | It runs 3 `ValidatingPolicy` checks: no `:latest`, no root user, and CPU/memory limits required. It also runs 1 `MutatingPolicy` that adds `allowPrivilegeEscalation: false`. |
+| Shift Left | **Kyverno** (1.20+, CEL policies) | It runs 4 `ValidatingPolicy` checks: no `:latest`, no root user, CPU/memory limits required, and no plain-text secrets in env vars. It also runs 1 `MutatingPolicy` that adds `allowPrivilegeEscalation: false`. |
 | Shift Left in CI | **Kyverno CLI** | A GitHub Action runs the same policies on every push. A bad manifest fails the build. |
 | Guard Right | **Falco** | Falco's default rules plus 2 custom rules catch a shell in a container, a read of `/etc/shadow`, and a package manager running in a live container. |
 | Alerting | **Falcosidekick** | This shows a live web UI. It can also forward alerts to Slack, Loki or Grafana. |
@@ -56,7 +56,7 @@ To run it again from a clean state, run `make reset`. To delete everything, run 
 
 ```bash
 kubectl get nodes                                  # shift-left-control-plane   Ready
-kubectl get validatingpolicies,mutatingpolicies    # 4 policies, READY = true
+kubectl get validatingpolicies,mutatingpolicies    # 5 policies, READY = true
 kubectl get pods -n falco                          # all Running, falco-xxxxx shows 2/2
 ```
 
@@ -93,11 +93,11 @@ kubectl get secret -n falco falco-falcosidekick-ui -o jsonpath='{.data.FALCOSIDE
 | Step | What you run | What the audience sees |
 |---|---|---|
 | 1 | `kubectl get validatingpolicies,mutatingpolicies` | The policies are plain YAML with short CEL expressions, the same language Kubernetes uses. |
-| 2 | `kubectl apply -f manifests/bad/` | The apply is **rejected** at admission with a clear message. The cluster reports the first policy that fails, so step 6 shows all 3 problems together. |
-| 3 | `kubectl apply -f manifests/good/` | The apply is **allowed**. The good manifest uses a pinned tag, runs as UID 101 and sets limits. |
+| 2 | `kubectl apply -f manifests/bad/` | The apply is **rejected** at admission with a clear message. The cluster reports the first policy that fails, so step 6 shows all 4 problems together. |
+| 3 | `kubectl apply -f manifests/good/` | The apply is **allowed**. The good manifest uses a pinned tag, runs as UID 101, sets limits and reads `DB_PASSWORD` from a Secret (`valueFrom.secretKeyRef`). |
 | 4 | Look at the running Pod | `allowPrivilegeEscalation: false` appears, even though we never wrote it. That is the **mutate** policy. |
 | 5 | `kubectl get policyreport -n demo` | Every check shows up in a report that you can audit. |
-| 6 | `kyverno apply policies/ --resource manifests/bad/` | The **same policies** fail in CI with all 3 messages (`:latest`, root, no limits) and exit code 1, so the pipeline stops. |
+| 6 | `kyverno apply policies/ --resource manifests/bad/` | The **same policies** fail in CI with all 4 messages (`:latest`, root, no limits, plain-text `DB_PASSWORD`) and exit code 1, so the pipeline stops. |
 
 The policies apply to the `demo` namespace only, so they never block Falco, Kyverno or `kube-system`.
 In a real cluster, start a policy with `validationActions: [Audit]`, read the reports, then switch it to `[Deny]`.
@@ -110,7 +110,7 @@ In a real cluster, start a policy with `validationActions: [Audit]`, read the re
 2. It checks that `manifests/good/` **passes** every policy.
 3. It checks that `manifests/bad/` is **blocked**. If the bad manifest ever passes, a policy is broken, so the job fails.
 
-Open the repo's **Actions** tab and the "Check the bad example is blocked" step to show Kyverno's table with the 3 failures.
+Open the repo's **Actions** tab and the "Check the bad example is blocked" step to show Kyverno's table with the 4 failures.
 To run the same check on your laptop, run `make ci-check`.
 
 > **Kyverno 1.20+:** the policies use the new CEL-based types (`policies.kyverno.io/v1` `ValidatingPolicy` and `MutatingPolicy`). Kyverno 1.20 no longer accepts the legacy `kyverno.io/v1` `ClusterPolicy` for create or update. See the [migration guide](https://kyverno.io/docs/guides/migration-to-cel/).
@@ -168,6 +168,7 @@ scripts/                     setup + demo scripts (DEMO_PAUSE=1 for step-by-step
 - [ ] Run containers as non-root
 - [ ] Pin image tags (better: pin by digest)
 - [ ] Set CPU and memory limits
+- [ ] Keep secrets in Secrets (`valueFrom.secretKeyRef`), never as plain-text env vars
 - [ ] Kyverno policies in **Audit** mode, read the reports, then switch to **Enforce**
 - [ ] Run the same policies in CI (`kyverno apply`)
 - [ ] Falco with its default rules on every cluster

@@ -1,5 +1,5 @@
 # The deployment most teams ship on day one.
-# Breaks 3 policies: :latest tag, runs as root, no CPU/memory limits.
+# Breaks 4 policies: :latest tag, runs as root, no CPU/memory limits, plain-text password.
 # Kyverno will BLOCK this in the "demo" namespace and FAIL it in CI.
 apiVersion: apps/v1
 kind: Deployment
@@ -23,3 +23,6 @@ spec:
           image: nginx:latest
           ports:
             - containerPort: 80
+          env:
+            - name: DB_PASSWORD
+              value: "SuperSecret123"      # hard-coded secret: ends up in Git and kubectl describe
