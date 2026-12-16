@@ -38,11 +38,13 @@ customRules:
       tags: [cloudadhar, container, shell, mitre_execution]
 
     # Installing packages in a running container = someone is preparing tools.
+    # Tuned: the nginx image's entrypoint runs "apk manifest nginx" (read-only) at startup, so ignore that.
     - rule: Package manager run in container
       desc: A package manager was run inside a running container (containers should be immutable).
       condition: >
         spawned_process and container
         and proc.name in (apk, apt, apt-get, yum, dnf, pip, pip3, npm)
+        and not (proc.name = apk and proc.args startswith "manifest")
       output: >
         Package manager in container (user=%user.name cmd=%proc.cmdline
         pod=%k8s.pod.name ns=%k8s.ns.name image=%container.image.repository)
