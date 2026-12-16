@@ -1,0 +1,41 @@
+# SHIFT LEFT in CI: run the same Kyverno policies against the manifests on every push / PR.
+# A manifest that breaks a policy fails the pipeline before it ever reaches a cluster.
+name: kyverno-policy-check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  KYVERNO_CLI_VERSION: v1.13.4
+
+jobs:
+  policy-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Kyverno CLI
+        run: |
+          curl -sSL -o kyverno.tgz \
+            "https://github.com/kyverno/kyverno/releases/download/${KYVERNO_CLI_VERSION}/kyverno-cli_${KYVERNO_CLI_VERSION}_linux_x86_64.tar.gz"
+          tar -xzf kyverno.tgz kyverno
+          sudo mv kyverno /usr/local/bin/
+          kyverno version
+
+      # The app we actually ship must pass every policy.
+      - name: Check deployable manifests (must pass)
+        run: kyverno apply policies/ --resource manifests/good/ --table
+
+      # Proof the gate works: the "bad" manifest must FAIL.
+      # If it ever passes, a policy is broken, so the job fails.
+      - name: Check the bad example is blocked (must fail)
+        run: |
+          if kyverno apply policies/ --resource manifests/bad/ --table; then
+            echo "::error::manifests/bad passed the policies. A policy is not working."
+            exit 1
+          fi
+          echo "Bad manifest was blocked, as expected."

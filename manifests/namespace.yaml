@@ -1,0 +1,6 @@
+# Kyverno policies in this repo only apply to this namespace,
+# so they never block system components (Falco, Kyverno, kube-system).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo

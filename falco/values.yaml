@@ -1,0 +1,50 @@
+# Helm values for the falcosecurity/falco chart.
+#   helm upgrade --install falco falcosecurity/falco -n falco --create-namespace -f falco/values.yaml
+
+# Modern eBPF probe: no kernel module, no headers. Works on kind / Docker Desktop
+# with a recent kernel (5.8+ with BTF).
+driver:
+  kind: modern_ebpf
+
+# Flush alerts immediately so they show up live on stage.
+tty: true
+
+# Falcosidekick forwards every alert to outputs (Slack, Loki, Grafana...)
+# and the Web UI gives a live dashboard of events.
+falcosidekick:
+  enabled: true
+  webui:
+    enabled: true
+  # Uncomment to send alerts to Slack:
+  # config:
+  #   slack:
+  #     webhookurl: "https://hooks.slack.com/services/XXX/YYY/ZZZ"
+  #     minimumpriority: "warning"
+
+# Our own rules, loaded on top of Falco's default ruleset.
+customRules:
+  cloudadhar-rules.yaml: |-
+    # Fires for ANY shell started in a container, interactive or not.
+    # (Falco's default "Terminal shell in container" rule only fires for interactive shells.)
+    - rule: Shell spawned in container
+      desc: A shell was started inside a container. Unusual for a production workload.
+      condition: >
+        spawned_process and container
+        and proc.name in (bash, sh, zsh, ash, dash)
+      output: >
+        Shell in container (user=%user.name cmd=%proc.cmdline parent=%proc.pname
+        pod=%k8s.pod.name ns=%k8s.ns.name image=%container.image.repository)
+      priority: WARNING
+      tags: [cloudadhar, container, shell, mitre_execution]
+
+    # Installing packages in a running container = someone is preparing tools.
+    - rule: Package manager run in container
+      desc: A package manager was run inside a running container (containers should be immutable).
+      condition: >
+        spawned_process and container
+        and proc.name in (apk, apt, apt-get, yum, dnf, pip, pip3, npm)
+      output: >
+        Package manager in container (user=%user.name cmd=%proc.cmdline
+        pod=%k8s.pod.name ns=%k8s.ns.name image=%container.image.repository)
+      priority: ERROR
+      tags: [cloudadhar, container, mitre_persistence]

@@ -1,0 +1,28 @@
+# Shift Left #3: CPU and memory limits are required.
+# Without limits, one crypto-miner Pod can starve the whole node.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-resource-limits
+  annotations:
+    policies.kyverno.io/title: Require CPU and memory limits
+    policies.kyverno.io/description: Every container must set CPU and memory limits.
+spec:
+  background: true
+  rules:
+    - name: cpu-and-memory-limits
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [demo]
+      validate:
+        failureAction: Enforce
+        message: "CPU and memory limits are required (resources.limits.cpu and resources.limits.memory)."
+        pattern:
+          spec:
+            containers:
+              - resources:
+                  limits:
+                    cpu: "?*"
+                    memory: "?*"

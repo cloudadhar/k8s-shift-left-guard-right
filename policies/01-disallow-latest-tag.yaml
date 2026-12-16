@@ -1,0 +1,38 @@
+# Shift Left #1: no ":latest" (and no missing tag).
+# A pinned tag means you always know which image is running.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-latest-tag
+  annotations:
+    policies.kyverno.io/title: Disallow latest tag
+    policies.kyverno.io/description: Every container image must use a pinned tag, not ":latest".
+spec:
+  background: true
+  rules:
+    - name: require-image-tag
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [demo]
+      validate:
+        failureAction: Enforce
+        message: "Image tag is required. Pin a version instead of using no tag."
+        pattern:
+          spec:
+            containers:
+              - image: "*:*"
+    - name: no-latest-tag
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [demo]
+      validate:
+        failureAction: Enforce
+        message: "Using ':latest' is not allowed. Pin a version, e.g. nginx:1.27-alpine."
+        pattern:
+          spec:
+            containers:
+              - image: "!*:latest"

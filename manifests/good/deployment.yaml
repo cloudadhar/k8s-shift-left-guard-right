@@ -1,0 +1,34 @@
+# Same app, with guardrails: pinned tag, non-root user, CPU/memory limits.
+# Kyverno ALLOWS this, and the mutate policy adds allowPrivilegeEscalation: false.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-good
+  namespace: demo
+  labels:
+    app: web-good
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web-good
+  template:
+    metadata:
+      labels:
+        app: web-good
+    spec:
+      containers:
+        - name: web
+          image: nginxinc/nginx-unprivileged:1.27-alpine   # runs as UID 101, listens on 8080
+          ports:
+            - containerPort: 8080
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi

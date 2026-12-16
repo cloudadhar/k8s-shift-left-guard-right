@@ -1,0 +1,25 @@
+# The deployment most teams ship on day one.
+# Breaks 3 policies: :latest tag, runs as root, no CPU/memory limits.
+# Kyverno will BLOCK this in the "demo" namespace and FAIL it in CI.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-bad
+  namespace: demo
+  labels:
+    app: web-bad
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web-bad
+  template:
+    metadata:
+      labels:
+        app: web-bad
+    spec:
+      containers:
+        - name: web
+          image: nginx:latest
+          ports:
+            - containerPort: 80

@@ -1,0 +1,20 @@
+# Guard Right demo target.
+# A "legacy" namespace that has no Kyverno guardrails yet (a very common real-world gap).
+# This Pod runs as root, so it is a good target to show what Falco catches at runtime.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: playground
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: legacy-app
+  namespace: playground
+  labels:
+    app: legacy-app
+spec:
+  containers:
+    - name: app
+      image: alpine:3.20
+      command: ["sleep", "infinity"]

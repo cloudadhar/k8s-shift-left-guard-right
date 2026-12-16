@@ -1,0 +1,25 @@
+# Shift Left #4 (mutate): fix it for the developer instead of only blocking.
+# Adds allowPrivilegeEscalation: false to every container that did not set it.
+# The +( ) anchor means "add only if missing", so an explicit value is never overwritten.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: add-safe-defaults
+  annotations:
+    policies.kyverno.io/title: Add safe security defaults
+    policies.kyverno.io/description: Sets allowPrivilegeEscalation to false when it is not set.
+spec:
+  rules:
+    - name: disallow-privilege-escalation-by-default
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [demo]
+      mutate:
+        patchStrategicMerge:
+          spec:
+            containers:
+              - (name): "*"
+                securityContext:
+                  +(allowPrivilegeEscalation): false
