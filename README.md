@@ -1,7 +1,7 @@
 # Shift Left, Guard Right: Kubernetes Security with Kyverno and Falco
 
 This is the demo repo for the talk **"Shift Left, Guard Right: Kubernetes Security with Kyverno and Falco"**.
-Gangadhar Ure (CloudAdhar) gave it at the Observability Hackathon, Grafana & Friends Mumbai, on 19 Dec 2026.
+Observability Hackathon, Grafana & Friends Mumbai, on 19 Dec 2026.
 
 The demo uses two CNCF Graduated projects, one for each layer of defence:
 
